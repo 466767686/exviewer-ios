@@ -191,7 +191,9 @@ extension RootViewController {
 
         let alert = UIAlertController(
             title: "打开哪个应用",
-            message: "粘贴 Telegram Mini App 的网址",
+            message: "第一次用可以点「用 Telegram 登录获取」：在 App 内登录一次 Telegram → 进 @"
+                + (config.botUser.isEmpty ? "bot" : config.botUser)
+                + " → 点「打开应用」，地址会自动记下来。\n\n已经有一条带登录信息的网址，也可以直接粘贴。",
             preferredStyle: .alert)
         alert.addTextField { field in
             field.placeholder = "https://…"
@@ -200,6 +202,9 @@ extension RootViewController {
             field.autocapitalizationType = .none
             field.autocorrectionType = .no
         }
+        alert.addAction(UIAlertAction(title: "用 Telegram 登录获取", style: .default) { [weak self] _ in
+            self?.afterDismiss { $0.startRenew() }
+        })
         alert.addAction(UIAlertAction(title: "打开", style: .default) { [weak self, weak alert] _ in
             guard let self = self else { return }
             let raw = (alert?.textFields?.first?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
