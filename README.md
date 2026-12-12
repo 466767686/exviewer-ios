@@ -18,6 +18,14 @@ Telegram 客户端里。页面、动画、业务全在网页里，两端因此�
 └──────────────────────────────┘
 ```
 
+## 构建状态
+
+- ✅ 编译通过：Codemagic / macos-14 / Xcode 27.2 / iOS 27.2 SDK，arm64
+- ✅ IPA 已产出：`out/ExViewer-unsigned.ipa`（112 KB，**未签名**）
+- ❌ 未做：签名、真机安装、真机运行验证（需要 Apple ID + 一台电脑）
+
+详细的实测记录、踩过的坑和还差的步骤见 [docs/PORT-REPORT.md](docs/PORT-REPORT.md)。
+
 ## 和 Android 版的关系
 
 | | Android | iOS |

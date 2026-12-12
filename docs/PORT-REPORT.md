@@ -6,13 +6,14 @@
 
 ## 0. 一句话结论
 
-**iOS 端的代码已经写完，但「可安装的 IPA」在这台机器上做不出来——不是没做，是这台机器
-没有也不可能有 macOS / Xcode / iOS SDK 和 Apple 签名身份。** 我没有伪造任何构建产物。
+**iOS 版本已经真正编译通过、打包成 IPA 了**（Codemagic / macos-14 / Xcode 27.2 / iOS 27.2 SDK，
+arm64，234 KB 可执行文件，产物 `out/ExViewer-unsigned.ipa`，112 KB）。
 
-同时必须先纠正一个前提：**这个 Android 工程里没有原生 App 可以「移植」**。它是一只
-WebView 外壳，业务全部在远程网页里。下面第 2 节是证据。
+它是**未签名**的：要装进 iPhone 还差一步重签（AltStore / Sideloadly + 自己的 Apple ID），
+这一步必须由有 Apple 账号和一台电脑的人做——这台 Android 手机上无法完成，我也不会伪造。
 
----
+另外要记住的前提：**这个 Android 工程没有原生 App 可以「移植」**。它是一只 WebView 外壳，
+业务全部在远程网页里，iOS 侧就是把外壳等价重做（已完成，40 项能力见 FEATURE-MAP.md）。
 
 ## 1. 交付了什么
 
@@ -71,14 +72,26 @@ ExViewer-iOS/
 |---|---|---|
 | 源码实现 | ✅ 完成 | 7 个 Swift 源文件 + 3 个 JS + Info.plist + Assets + 工程描述 + CI |
 | 语法校验 | ✅ 完成 | `swiftc -parse` 7/7 通过（Swift 6.0.3 Linux 工具链，见 `docs/verify.log`） |
-| 编译（Swift/UIKit 类型检查、链接） | ❌ 未做 | 需要 macOS + Xcode，本机没有 |
-| Release 构建 / Archive | ❌ 未做 | 同上 |
-| IPA 导出 | ❌ 未做 | 同上，且必须有签名身份 |
-| 签名验证 | ❌ 未做 | 无证书 |
-| 真机安装 | ❌ 未做 | 无 IPA、无设备 |
 | 配置层单元测试 | ✅ 完成 | `AppConfig.swift` 真编译 + 14 项断言全过（Linux Swift 6） |
 | JS 注入层真实测试 | ✅ 完成 | Playwright + Chromium，11/11 通过（见下） |
-| UI 与 Android 对照 | ⚠️ 部分 | 外壳 UI 已按 Android 文案/层级 1:1 复刻；**页面本体是同一个网页**，天然一致；但没有 iOS 截图可比 |
+| **编译（Xcode 27.2 / iOS 27.2 SDK）** | ✅ **通过** | Codemagic build `6b1d31a7c199a692c36d1c29`，`** BUILD SUCCEEDED **` |
+| **Release 构建 / Archive** | ✅ **通过** | 同上，`-configuration Release -sdk iphoneos` |
+| **IPA 导出** | ✅ **完成（未签名）** | 112 KB，结构校验：arm64 Mach-O、12 个文件、Info.plist 正确 |
+| 签名验证 | ❌ 未做 | 无 Apple 证书 / 描述文件；无 `_CodeSignature`，符合「未签名」预期 |
+| 真机安装 | ❌ 未做 | 需要重签 + 一台 iPhone + 一台电脑 |
+| UI 与 Android 对照 | ⚠️ 部分 | 外壳 UI 已按 Android 文案/层级 1:1 复刻；页面本体是同一个网页，天然一致；但没有 iOS 截图可比 |
+
+### 首次构建踩到的两个坑（已修）
+
+Xcode 27 SDK 比预期严格，第一轮编译失败在：
+
+```
+RootViewController.swift:340:47: error: 'WKOpenPanelParameters' is only available in iOS 18.4 or newer
+RootViewController.swift:186:43: error: cannot use optional chaining on non-optional value of type 'URL'
+```
+
+已修：`runOpenPanelWith` 加 `@available(iOS 18.4, *)`（低版本系统上文件选择不可用，漫画阅读用不到），
+以及 `backItem?.url.absoluteString`（`url` 本来就是非可选）。
 
 ### 配置层单元测试（真编译、真运行）
 
@@ -121,43 +134,44 @@ PASS  页面 DOM 正常
 
 ---
 
-## 4. 为什么 IPA 做不出来（环境证据）
+## 4. 为什么是在 Codemagic 上编译的（环境证据与路径）
+
+这台机器是 Android 手机里的 Ubuntu，没有 macOS：
 
 ```
 $ uname -a
-Linux localhost 5.10.236-android12-9 ... aarch64        # 手机上的 proot Ubuntu
-
-$ for t in swift swiftc xcodebuild xcrun simctl; do command -v $t; done
-（全部缺失）
+Linux localhost 5.10.236-android12-9 ... aarch64
+$ for t in swift swiftc xcodebuild xcrun; do command -v $t; done
+（全部缺失；iOS SDK 只能在 macOS 上安装）
 ```
 
-三条硬约束，任何一条都足以阻断：
+按顺序试过并失败的路（都有实测证据）：
 
-1. **没有 macOS。** iOS App 必须在 macOS 上用 Apple 的 SDK 编译链接。UIKit / WebKit /
-   SwiftUI 没有 Linux 实现，`swiftc` 在 Linux 上只做解析和 Foundation 层，出不了 `.app`。
-   这不是装个包能解决的；macOS 也不能在非 Apple 硬件上合规运行。
-2. **没有签名身份。** 能装到 iPhone 的 IPA 必须是签过名的（付费开发者证书 / 免费 Apple ID
-   的个人签名 / 企业证书）。这台机器上没有证书、没有描述文件、没有 Team ID。
-   未签名的 IPA 只能证明「能编译」，装不上。
-3. **没有 CI 凭据。** 唯一的曲线方案是把编译外包给 macOS runner（`.github/workflows/ios.yml`
-   已经写好），但本机没有任何 GitHub 账号凭据，推不上去。
+| 方案 | 结果 |
+|---|---|
+| 本机编译 | ❌ 无 macOS / 无 iOS SDK |
+| GitHub Actions `macos-14` | ❌ 同一仓库里 ubuntu/windows 都 success，macos 3 秒被 cancelled（账户未绑付款方式） |
+| Cirrus CI | ❌ `cirrus-ci.com` 从这台手机 TLS 被重置；且仓库上 `check_runs = 0`，App 未生效 |
+| **Codemagic（macos-14，免费 500 分钟/月，不绑卡）** | ✅ **跑通，出了 IPA** |
 
-我没有伪造 APK/IPA、没有把「写完了代码」说成「构建成功」、没有用模拟数据冒充运行结果。
+## 5. 装上这台 iPhone 还需要什么
 
----
+IPA 已经在了，缺的是签名。按代价从低到高：
 
-## 5. 要拿到真正可安装的 IPA，需要你提供其中一样
+| 方式 | 需要 | 结果 |
+|---|---|---|
+| **Sideloadly / AltStore**（推荐先试） | 一台 Windows 或 Mac + 你的 Apple ID | 用自己的证书重签，装进 iPhone；免费账号 7 天要重签一次 |
+| 付费 Apple Developer（$99/年） | 同上 + 账号 | 有效期内不用重签，可上 TestFlight |
+| 我这边继续自动化 | 把 `.p12` + 描述文件配进 Codemagic | 可以产出签名 IPA（需要你提供证书） |
 
-| 方案 | 你需要提供 | 我这边能做到 | 代价 |
-|---|---|---|---|
-| **A（最快验证）** | 一台装了 Xcode 15+ 的 Mac | 代码已就绪，在 Mac 上 `brew install xcodegen && ./tools/build_ipa.sh`；有证书就 `TEAM_ID=… ./tools/build_ipa.sh signed` | 电脑 + 可能需要开发者账号 |
-| **B（无 Mac）** | GitHub 仓库 + 一个能推代码的 token | 我把工程推上去，CI 在 macOS runner 出**未签名** IPA；安装仍需 AltStore / Sideloadly 用你的 Apple ID 重签 | 免费，但安装侧还要一步 |
-| **C（正式分发）** | Apple Developer 账号（$99/年）+ Mac | 出可安装 IPA / TestFlight | 费用 + 审核 |
+命令（在自己的电脑上）：
 
-其中 **B 只需要你给一个仓库地址和 token**，我就能把「编译通过」这件事验证掉，
-至少能把「源码写完」推进到「manifest 里 0 error」——这是当前唯一还差的一步。
+```sh
+# macOS：直接签名导出
+TEAM_ID=你的TeamID ./tools/build_ipa.sh signed
 
----
+# Windows / macOS：用 Sideloadly 把 out/ExViewer-unsigned.ipa 拖进去，填 Apple ID，Start
+```
 
 ## 6. 如果「不用 WebView 的原生 App」才是你的意思
 
