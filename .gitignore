@@ -1,0 +1,20 @@
+# Xcode
+build/
+DerivedData/
+*.xcarchive
+*.ipa
+*.dSYM.zip
+xcuserdata/
+*.xcworkspace/xcuserdata/
+ExViewer.xcodeproj/project.xcworkspace/xcshareddata/
+
+# 生成的工程（用 xcodegen generate 还原）
+ExViewer.xcodeproj/
+
+# 本地验证产物
+/tmp/exviewer_config_test
+logs/
+Payload/
+
+# 系统
+.DS_Store

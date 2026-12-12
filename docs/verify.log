@@ -1,0 +1,43 @@
+== 1. 配置层单元测试 ==
+PASS  appName  · ExViewer
+PASS  startUrl  · https://app.exloli.org/#tgWebAppData=x
+PASS  botUser  · exviewer_bot
+PASS  onHomeScreen
+PASS  rawJSON 被记录
+PASS  坏 JSON 回落默认 appName
+PASS  引号被转义
+PASS  换行被转义
+PASS  </ 被转义  · "he said \"hi\"\n<\/script><script>alert(1)<\/script>"
+PASS  字面量首尾是引号
+PASS  补 https  · https://app.exloli.org/x
+PASS  保留已有 scheme
+PASS  空串 → nil
+PASS  去空白
+
+全部通过
+
+== 2. Swift 语法检查 ==
+   OK   ExViewer/AppConfig.swift
+   OK   ExViewer/AppDelegate.swift
+   OK   ExViewer/Haptics.swift
+   OK   ExViewer/RootViewController+Bridge.swift
+   OK   ExViewer/RootViewController+UI.swift
+   OK   ExViewer/RootViewController.swift
+   OK   ExViewer/SceneDelegate.swift
+
+== 3. 注入层回归测试 ==
+PASS  window.Telegram.WebApp 已注入
+PASS  initData 来自 hash  · len=200
+PASS  initDataUnsafe 解出用户  · Yuri_Hana
+PASS  HapticFeedback → vibrate
+PASS  openLink → openLink
+PASS  BackButton.onClick 被 __exv_back 触发
+PASS  fetch 401 → httpError 上报  · [{"fn":"httpError","args":["https://app.exloli.org/api/me",401]}]
+PASS  close() → close
+PASS  MainButton.show 渲染出底栏按钮
+PASS  theme-color 已设置  · #ffffff
+PASS  页面 DOM 正常
+
+11/11 通过
+
+全部可本地验证的项目通过（UIKit 编译仍需 macOS/Xcode）
