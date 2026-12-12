@@ -22,7 +22,8 @@ extension RootViewController {
             expiredShown = false
             defaults.set(false, forKey: PrefKey.renewMode)
             defaults.set(text, forKey: PrefKey.startURL)
-            showToast("登录信息已刷新，正在回到应用…")
+            hideProgress()
+            showToast("登录信息已刷新")
             webView.load(URLRequest(url: url))
             return
         }
@@ -123,6 +124,11 @@ extension RootViewController {
     // MARK: - 登录过期 / 续期
 
     func showExpired() {
+        // 不再问用户：直接自动续期。失败会在超时后弹手动粘贴作为兜底。
+        beginAutoRenew()
+    }
+
+    func showExpiredDialogManually() {
         guard presentedViewController == nil else { return }
         let alert = UIAlertController(
             title: "登录信息过期了",
@@ -231,6 +237,61 @@ extension RootViewController {
             return
         }
         present(vc, animated: true)
+    }
+
+    // MARK: - 进度层（自动续期时盖在 WebView 上）
+
+    func showProgress(_ text: String) {
+        hideProgress()
+        // 同一个页面重复调用时只更新文案
+
+
+        let box = UIView()
+        box.backgroundColor = UIColor.black.withAlphaComponent(0.72)
+        box.translatesAutoresizingMaskIntoConstraints = false
+
+        let spinner = UIActivityIndicatorView(style: .large)
+        spinner.color = .white
+        spinner.startAnimating()
+        spinner.translatesAutoresizingMaskIntoConstraints = false
+
+        let label = UILabel()
+        label.text = text
+        label.textColor = .white
+        label.font = .systemFont(ofSize: 14)
+        label.numberOfLines = 0
+        label.textAlignment = .center
+        label.tag = 7
+        label.translatesAutoresizingMaskIntoConstraints = false
+
+        box.addSubview(spinner)
+        box.addSubview(label)
+        view.addSubview(box)
+
+        NSLayoutConstraint.activate([
+            box.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            box.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            box.topAnchor.constraint(equalTo: view.topAnchor),
+            box.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            spinner.centerXAnchor.constraint(equalTo: box.centerXAnchor),
+            spinner.centerYAnchor.constraint(equalTo: box.centerYAnchor, constant: -30),
+            label.topAnchor.constraint(equalTo: spinner.bottomAnchor, constant: 18),
+            label.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 32),
+            label.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -32)
+        ])
+        progressBox = box
+    }
+
+    func updateProgress(_ text: String) {
+        guard let box = progressBox else { return }
+        for sub in box.subviews where sub.tag == 7 {
+            (sub as? UILabel)?.text = text
+        }
+    }
+
+    func hideProgress() {
+        progressBox?.removeFromSuperview()
+        progressBox = nil
     }
 
     // MARK: - Toast

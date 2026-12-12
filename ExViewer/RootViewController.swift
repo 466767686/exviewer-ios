@@ -25,6 +25,8 @@ final class RootViewController: UIViewController {
     var webView: WKWebView!
     var errorView: UIView?
     var toastBox: UIView?
+    var progressBox: UIView?
+    var autoRenewCount = 0
     var filePickerCompletion: (([URL]?) -> Void)?
 
     var backButtonVisible = false
@@ -44,12 +46,8 @@ final class RootViewController: UIViewController {
         buildWebView()
         installEdgeSwipe()
 
-        renewMode = defaults.bool(forKey: PrefKey.renewMode)
-        if renewMode {
-            if let url = URL(string: Self.renewURLString) {
-                webView.load(URLRequest(url: url))
-            }
-            showToast("在 Telegram 网页版里点聊天中的「打开应用」，打开后会自动刷新登录信息", long: true)
+        if defaults.bool(forKey: PrefKey.renewMode) {
+            beginAutoRenew()
             return
         }
 
@@ -60,7 +58,7 @@ final class RootViewController: UIViewController {
             : saved
 
         guard !start.isEmpty, let url = AppConfig.normalized(start) else {
-            askForURL()
+            beginAutoRenew()
             return
         }
 
@@ -155,7 +153,7 @@ final class RootViewController: UIViewController {
 
     /// 只在 Telegram 网页版里生效：自动进 bot 聊天 + 抓 mini app 的 iframe 地址。
     private func telegramWatcherScript() -> String {
-        let watch = AppConfig.readBundleText("telegram")
+        let watch = AppConfig.readBundleText("autopilot")
         return """
         (function(){
         try{var __h=location.hostname;if(__h!=='web.telegram.org'&&__h!=='web.telegram.dog'){return;}}catch(e){return;}
@@ -200,6 +198,36 @@ final class RootViewController: UIViewController {
     @objc private func handleEdgeSwipe(_ recognizer: UIScreenEdgePanGestureRecognizer) {
         guard recognizer.state == .ended else { return }
         goBackSmartly()
+    }
+
+    // MARK: - 自动续期（不需要用户点）
+
+    /// 打开 Telegram 官方网页版，由 autopilot.js 自动进 bot 聊天、点「打开应用」、抓地址。
+    /// 45 秒还拿不到就退回手动粘贴，避免把人困在登录页。
+    func beginAutoRenew() {
+        // 防止「抓到地址 → 还 401 → 又续期」死循环
+        autoRenewCount += 1
+        if autoRenewCount > 2 {
+            hideProgress()
+            askForURL()
+            return
+        }
+        renewMode = true
+        expiredShown = false
+        defaults.set(true, forKey: PrefKey.renewMode)
+        hideError()
+        showProgress("正在通过 Telegram 自动获取登录信息…")
+        if let url = URL(string: Self.renewURLString) {
+            webView.load(URLRequest(url: url))
+        }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 45) { [weak self] in
+            guard let self = self, self.renewMode else { return }
+            self.renewMode = false
+            self.defaults.set(false, forKey: PrefKey.renewMode)
+            self.hideProgress()
+            self.askForURL()
+        }
     }
 
     // MARK: - 外链 / 工具

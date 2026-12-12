@@ -52,6 +52,9 @@ extension RootViewController: WKScriptMessageHandler {
         case "gotUrl":
             onLearnedURL(str(0))
 
+        case "progress":
+            updateProgress(str(0))
+
         case "httpError":
             // 接口 401/403：登录信息过期（Android 在 onReceivedHttpError 里做同一件事）
             if !expiredShown, str(0).contains("/api/") {
