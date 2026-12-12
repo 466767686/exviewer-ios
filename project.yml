@@ -34,5 +34,13 @@ targets:
         SWIFT_EMIT_LOC_STRINGS: NO
         SUPPORTS_MACCATALYST: NO
         DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO
-    scheme:
-      testTargets: []
+
+schemes:
+  ExViewer:
+    build:
+      targets:
+        ExViewer: all
+    run:
+      config: Debug
+    archive:
+      config: Release

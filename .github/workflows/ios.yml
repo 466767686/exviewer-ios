@@ -25,6 +25,10 @@ jobs:
           xcodegen generate
           ls -d ExViewer.xcodeproj ExViewer.xcodeproj/xcshareddata/xcschemes/
 
+      - name: 检查 schemes
+        run: |
+          xcodebuild -list -project ExViewer.xcodeproj
+
       - name: 编译（Release，不签名）
         run: |
           set -o pipefail
