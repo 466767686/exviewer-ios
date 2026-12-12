@@ -1,0 +1,22 @@
+# Codemagic 用：免费额度每月 500 分钟 macOS，不需要绑卡。
+# 在 codemagic.io 用 GitHub 登录 → Add application → 选 exviewer-ios → 选这个 workflow。
+workflows:
+  ios-unsigned:
+    name: iOS 未签名 IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 40
+    environment:
+      xcode: latest
+      vars:
+        LANG: en_US.UTF-8
+    scripts:
+      - name: 生成工程
+        script: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen generate
+      - name: 编译并打包
+        script: |
+          ./tools/build_ipa.sh 2>&1 | tee build.log
+    artifacts:
+      - out/*.ipa
+      - build.log

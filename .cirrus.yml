@@ -1,0 +1,15 @@
+# Cirrus CI 用：对公开仓库免费提供 macOS 机器。
+# 在 github.com/apps/cirrus-ci 给这个仓库装上应用即可，之后每次 push 自动构建。
+task:
+  name: iOS unsigned IPA
+  macos_instance:
+    image: ghcr.io/cirruslabs/macos-sonoma-xcode:latest
+  install_script: |
+    brew install xcodegen
+  build_script: |
+    xcodegen generate
+    ./tools/build_ipa.sh 2>&1 | tee build.log
+  ipa_artifacts:
+    path: "out/*.ipa"
+  log_artifacts:
+    path: "build.log"
