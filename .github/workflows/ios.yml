@@ -1,0 +1,64 @@
+name: build-ipa
+
+# 在 macOS runner 上真正编译、打包 IPA。
+# 没有 Apple 签名证书时产出「未签名 IPA」：
+#   - 只用来证明代码能编译、能打包
+#   - 要装到真机，还得用 AltStore / Sideloadly / 自己的证书重签
+# 有证书时把 exportOptions.plist 和 .p12 放进 Secrets，再走 BUILD.md 的签名分支。
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 生成 Xcode 工程
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen --version
+          xcodegen generate
+          ls -d ExViewer.xcodeproj ExViewer.xcodeproj/xcshareddata/xcschemes/
+
+      - name: 检查 schemes
+        run: |
+          xcodebuild -list -project ExViewer.xcodeproj
+
+      - name: 编译（Release，不签名）
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project ExViewer.xcodeproj \
+            -scheme ExViewer \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build.log | tail -40
+          ls -lh build/Build/Products/Release-iphoneos/
+
+      - name: 打包未签名 IPA
+        run: |
+          APP_DIR="build/Build/Products/Release-iphoneos"
+          rm -rf Payload
+          mkdir -p Payload
+          cp -R "$APP_DIR/ExViewer.app" Payload/
+          zip -qry ExViewer-unsigned.ipa Payload
+          ls -lh ExViewer-unsigned.ipa
+          unzip -l ExViewer-unsigned.ipa | head -5
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: ExViewer-ipa
+          path: |
+            ExViewer-unsigned.ipa
+            build.log
+          if-no-files-found: error
