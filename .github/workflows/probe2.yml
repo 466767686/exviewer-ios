@@ -1,0 +1,11 @@
+name: probe2
+on: [push, workflow_dispatch]
+jobs:
+  mac14:
+    runs-on: macos-14
+    steps:
+      - run: sw_vers; xcodebuild -version
+  mac13:
+    runs-on: macos-13
+    steps:
+      - run: sw_vers
