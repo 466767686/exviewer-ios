@@ -120,7 +120,12 @@ def main():
         print("需要 CODEMAGIC_TOKEN 环境变量")
         return 2
 
-    app_id = sys.argv[1] if len(sys.argv) > 1 else None
+    # --watch <buildId>：不触发新构建，只盯一个已经在跑的
+    watch_only = None
+    if len(sys.argv) > 2 and sys.argv[1] == "--watch":
+        watch_only = sys.argv[2]
+
+    app_id = None if watch_only else (sys.argv[1] if len(sys.argv) > 1 else None)
     if not app_id:
         apps = find_apps()
         print(f"账号下 {len(apps)} 个应用")
@@ -132,14 +137,18 @@ def main():
         print("没找到 exviewer-ios，先手动传 appId：python3 tools/codemagic_build.py <appId>")
         return 2
 
-    print(f"== 触发构建 appId={app_id} workflow={WORKFLOW} branch={BRANCH}")
-    res = call("/builds", "POST", {"appId": app_id, "workflowId": WORKFLOW, "branch": BRANCH})
-    build_id = res.get("buildId") or res.get("id") or (res.get("build") or {}).get("_id")
-    if not build_id:
-        print("触发失败：", json.dumps(res, ensure_ascii=False)[:400])
-        return 1
-    print(f"== buildId={build_id}")
-    print(f"   页面：https://codemagic.io/app/{app_id}/build/{build_id}")
+    if watch_only:
+        build_id = watch_only
+        print(f"== 盯已有构建 {build_id}")
+    else:
+        print(f"== 触发构建 appId={app_id} workflow={WORKFLOW} branch={BRANCH}")
+        res = call("/builds", "POST", {"appId": app_id, "workflowId": WORKFLOW, "branch": BRANCH})
+        build_id = res.get("buildId") or res.get("id") or (res.get("build") or {}).get("_id")
+        if not build_id:
+            print("触发失败：", json.dumps(res, ensure_ascii=False)[:400])
+            return 1
+        print(f"== buildId={build_id}")
+        print(f"   页面：https://codemagic.io/app/{app_id}/build/{build_id}")
 
     deadline = time.time() + 45 * 60
     last = ""

@@ -183,7 +183,7 @@ final class RootViewController: UIViewController {
             if let handled = result as? Bool, handled { return }
             if let handled = result as? NSNumber, handled.boolValue { return }
             let backItem = self.webView.backForwardList.backItem
-            if let backURL = backItem?.url?.absoluteString, !backURL.contains("tgWebAppData") {
+            if let backURL = backItem?.url.absoluteString, !backURL.contains("tgWebAppData") {
                 self.webView.goBack()
             }
         }
@@ -336,6 +336,7 @@ extension RootViewController: WKUIDelegate {
         decisionHandler(.prompt)
     }
 
+    @available(iOS 18.4, *)
     func webView(_ webView: WKWebView,
                  runOpenPanelWith parameters: WKOpenPanelParameters,
                  initiatedByFrame frame: WKFrameInfo,
