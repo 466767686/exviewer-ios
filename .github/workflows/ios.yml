@@ -6,9 +6,9 @@ name: build-ipa
 #   - 要装到真机，还得用 AltStore / Sideloadly / 自己的证书重签
 # 有证书时把 exportOptions.plist 和 .p12 放进 Secrets，再走 BUILD.md 的签名分支。
 
+# 目前这个账号的 GitHub macOS runner 不可用（秒取消），改用 Cirrus CI：
+# 见仓库根的 .cirrus.yml。这个 workflow 留着是为了以后「账户能跑 macOS」时一键恢复。
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 jobs:
